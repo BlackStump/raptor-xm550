@@ -205,8 +205,16 @@ Both pins float high until driven, which the board takes as on.
 
 `housing pb4` sets ric to switch by sensor gain with the IR on GPIO 41,
 writes `/etc/lamp.conf` (so S95xm550 switches both lamps off at boot) and
-`/etc/wlight.conf` (so S97wlight starts the motion white light), then
-restarts Raptor. `lamp white|ir <0-100>`, `lamp off` and `lamp status`
+turns the motion white light on (`[wlight] enabled`, the web console's
+Recording -> White light), then restarts Raptor.
+
+The white light comes on for people only (`[wlight] person = true`): rvd
+runs OpenIPC's CPU person detector (cpu-models' qnet engine and person
+model, `/usr/share/raptor/person.qnet`) on the sub-stream while there is
+motion, about 0.07 s a check on the XM550, and counts boxes scoring 50 or
+more that are taller than wide, seen twice in a row. Cars, reflections and
+other cameras' lamps move but are not people. `person = false` goes back
+to any motion. `lamp white|ir <0-100>`, `lamp off` and `lamp status`
 drive the lamps by hand. White is on/off for now; GPIO 39 has a PWM mode
 in the stock firmware, so dimming can come later.
 
@@ -249,6 +257,9 @@ the volume in software. 8000 Hz is the only rate.
 - **openxiongmai:** the open XM530/XM550 libraries and drivers this runs on
   ([OpenIPC/openxiongmai](https://github.com/OpenIPC/openxiongmai)).
 - **libschrift:** [tomolt/libschrift](https://github.com/tomolt/libschrift).
+- **Person detector:** [OpenIPC cpu-models](https://github.com/OpenIPC/cpu-models)
+  (MIT): the qnet engine (in raptor's rvd) and the person model, exported
+  with its `tools/export_qnet.py`.
 - **DejaVu fonts:** [dejavu-fonts](https://dejavu-fonts.github.io/); licence
   in `xm550pkg/src/fonts/DejaVu-LICENSE`.
 - **Bench work, testing and the modules:** BlackStump.
