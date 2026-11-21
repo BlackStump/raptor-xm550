@@ -179,10 +179,14 @@ while :; do
 		r=$(raptorctl rvd ivs-status 2>/dev/null) || continue
 		if [ "$PERSON" = true ] && echo "$r" | grep -Eq '"persondet"[[:space:]]*:[[:space:]]*true'; then
 			# rvd's person check: someone in view (it confirms and holds by
-			# itself). A lamp's own light change is not a person, so no rest
-			# after switching: the light follows the person, on and off.
+			# itself). While the light is on it follows the person with no
+			# rest. Switching on waits out SETTLE_OFF after the light went
+			# off, though: the IR-cut, night picture and IR exposure take
+			# seconds to settle, and the detector can see a person in those
+			# half-switched frames (M5, empty garage, 2026-11-21: on/off every
+			# 15-20 s; its settled night frame scores 30 at most).
 			persons=$(echo "$r" | sed -n 's/.*"persons"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')
-			[ "${persons:-0}" -gt 0 ] && motion=1
+			[ "${persons:-0}" -gt 0 ] && { [ "$state" = on ] || [ "$now" -ge "$settle_until" ]; } && motion=1
 			what=person
 		else
 			what=motion
