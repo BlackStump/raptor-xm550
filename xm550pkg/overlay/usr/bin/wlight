@@ -106,7 +106,7 @@ light_on() {
 	raptorctl ric ircut day >/dev/null       # filter in: true colour under white light
 	raptorctl ric isp-mode day >/dev/null    # colour picture
 	lamp white "$LEVEL" >/dev/null
-	log "motion at night: white light on ($LEVEL%)"
+	log "${what:-motion} at night: white light on ($LEVEL%)"
 }
 
 light_off() {
@@ -178,12 +178,16 @@ while :; do
 		# included) and holds motion 2 s after the last movement
 		r=$(raptorctl rvd ivs-status 2>/dev/null) || continue
 		if [ "$PERSON" = true ] && echo "$r" | grep -Eq '"persondet"[[:space:]]*:[[:space:]]*true'; then
-			# rvd's person check: someone in view (it confirms and holds by itself)
+			# rvd's person check: someone in view (it confirms and holds by
+			# itself). A lamp's own light change is not a person, so no rest
+			# after switching: the light follows the person, on and off.
 			persons=$(echo "$r" | sed -n 's/.*"persons"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')
-			[ "$now" -ge "$settle_until" ] && [ "${persons:-0}" -gt 0 ] && motion=1
-		elif [ "$now" -ge "$settle_until" ] &&
-			echo "$r" | grep -Eq '"motion"[[:space:]]*:[[:space:]]*true'; then
-			motion=1
+			[ "${persons:-0}" -gt 0 ] && motion=1
+			what=person
+		else
+			what=motion
+			[ "$now" -ge "$settle_until" ] &&
+				echo "$r" | grep -Eq '"motion"[[:space:]]*:[[:space:]]*true' && motion=1
 		fi
 		[ "$VERBOSE" = 1 ] && { [ "$state" != idle ] || [ "$motion" = 1 ]; } &&
 			echo "$(date +%T)   [$state] motion=$motion"
@@ -236,7 +240,7 @@ while :; do
 			state=lockout; quiet_since=$now
 			settle_until=$((now + SETTLE_OFF))
 		elif [ $((now - last_motion)) -ge "$HOLD" ]; then
-			light_off "no motion for ${HOLD}s"
+			light_off "no ${what:-motion} for ${HOLD}s"
 			state=idle; streak=0
 			settle_until=$((now + SETTLE_OFF))
 		fi
