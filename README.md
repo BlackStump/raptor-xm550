@@ -243,6 +243,18 @@ the volume in software. 8000 Hz is the only rate.
   until the power is cut); when the link will not hold, its PHY is reset
   over MII first, at most once a minute. Logged as `linkfix`; a module
   that comes up normally never gets past the first check.
+- **S42findme: found on any network.** While DHCP has given eth0 no
+  address, `findme` takes a link-local one (169.254.x.x, checked free on
+  the wire first) and drops it when DHCP succeeds. A laptop on a direct
+  cable with no DHCP server takes one too, so the two meet with nothing
+  set by hand. It also answers mDNS: the camera is `<hostname>.local`
+  (e.g. `http://xm550m5.local:8080`) on whatever address it has, and the
+  web console and RTSP show up in a Bonjour/Avahi browser
+  (`avahi-browse -art`). When the address changes it restarts ONVIF so
+  NVR discovery answers on the new one. Logged as `findme`.
+  On Linux, `.local` names need nss-mdns (Arch: `nss-mdns`, `mdns_minimal`
+  in /etc/nsswitch.conf); Windows 10+, macOS, iOS and Android resolve them
+  as they are.
 
 ## Files
 

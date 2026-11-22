@@ -122,6 +122,9 @@ overlay() {
     # phyreset: S41linkfix's PHY reset, for a link that will not settle
     # after a warm reboot
     $B-gcc -O2 -Wall -o "$OVL/usr/bin/phyreset" "$PKG/src/phyreset.c"
+    # findme: link-local address while DHCP has none, and mDNS
+    # (<hostname>.local, web console and RTSP in service browsers); S42findme
+    $B-gcc -O2 -Wall -o "$OVL/usr/bin/findme" "$PKG/src/findme.c"
 
     # No made-up address when DHCP fails: OpenIPC's udhcpc script then
     # puts eth0 on the env's ipaddr or 192.168.1.10, which hides a camera

@@ -1,0 +1,52 @@
+#!/bin/sh
+# S42findme -- find the camera on any network it is plugged into.
+#
+# findme (/usr/bin/findme):
+#   - gives eth0 a link-local address (169.254.x.x, checked free on the wire)
+#     while DHCP has given it none, and drops it when DHCP does. A laptop on
+#     a direct cable with no DHCP server takes one too, so they meet.
+#     DHCP keeps trying meanwhile (S41linkfix).
+#   - answers mDNS: <hostname>.local, and lists the web console and RTSP
+#     so the camera shows up in a Bonjour/Avahi service browser.
+#   - restarts ONVIF (S96onvifserver) when the address changes, so NVR
+#     discovery answers on the new one.
+# Logged as `findme`.
+
+RC=/etc/raptor.conf
+PID=/var/run/findme.pid
+
+cfg() {
+	awk -v s="[$1]" -v k="$2" '
+		/^[ \t]*\[/ { gsub(/[ \t]/, ""); in_s = ($0 == s); next }
+		in_s {
+			line = $0; sub(/[ \t]*#.*/, "", line)
+			n = index(line, "=")
+			if (n == 0) next
+			key = substr(line, 1, n - 1); gsub(/[ \t]/, "", key)
+			if (key != k) next
+			val = substr(line, n + 1); gsub(/^[ \t]+|[ \t]+$/, "", val)
+			print val; exit
+		}' "$RC" 2>/dev/null
+}
+
+start() {
+	echo -n "Starting findme: "
+	rtsp=$(cfg rtsp port); rtsp=${rtsp:-554}
+	web=$(cfg http port); web=${web:-8080}
+	findme -i eth0 -s _http._tcp:$web -s _rtsp._tcp:$rtsp \
+		-x "/etc/init.d/S96onvifserver restart" &&
+		sleep 1 && pidof findme > "$PID" && echo OK || echo FAIL
+}
+
+stop() {
+	echo -n "Stopping findme: "
+	[ -e "$PID" ] && kill $(cat "$PID") 2>/dev/null
+	rm -f "$PID"
+	echo OK
+}
+
+case "$1" in
+start|stop) $1 ;;
+restart) stop; sleep 1; start ;;
+*) echo "Usage: $0 {start|stop|restart}"; exit 1 ;;
+esac

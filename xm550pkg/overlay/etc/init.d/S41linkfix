@@ -15,7 +15,8 @@
 
 [ "$1" = start ] || exit 0
 
-has_ip() { ip -4 addr show eth0 | grep -q 'inet '; }
+# an address from DHCP; findme's link-local 169.254.x.x does not count
+has_ip() { ip -4 addr show eth0 | grep 'inet ' | grep -qv 'inet 169\.254\.'; }
 carrier() { [ "$(cat /sys/class/net/eth0/carrier 2>/dev/null)" = 1 ]; }
 
 # the link stays up 5 s in a row within 15 s
