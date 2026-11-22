@@ -9,6 +9,8 @@
 #                     sensor on J4 pin 1. The board switches its IR itself;
 #                     ric follows the sensor (adc). No white light.
 #   housing           which one this camera is set for
+#   housing --boot X  as above, without restarting anything (S95xm550, first
+#                     boot, from the U-Boot env's housing= line)
 #
 # Edits /etc/raptor.conf's [ircut] and [wlight] enabled (the web console's
 # White light switch), writes or removes /etc/lamp.conf, then restarts
@@ -18,6 +20,8 @@
 # and set day_threshold to about a third of it.
 
 RC=/etc/raptor.conf
+restart=1
+[ "$1" = --boot ] && { restart=0; shift; }
 
 # conf SECTION KEY VALUE: set KEY in [SECTION], adding it (and the
 # section) if missing; VALUE "" deletes
@@ -33,7 +37,9 @@ conf() {
 ircut() { conf ircut "$1" "$2"; }
 
 current() {
-	if [ -f /etc/lamp.conf ]; then echo pb4; else echo ceiling; fi
+	if [ -f /etc/housing ]; then cat /etc/housing
+	elif [ -f /etc/lamp.conf ]; then echo pb4
+	else echo "none (a bare module: run housing pb4 or housing ceiling)"; fi
 }
 
 case "$1" in
@@ -50,6 +56,7 @@ pb4)
 	conf wlight enabled true
 	rm -f /etc/wlight.conf # the old per-file settings; [wlight] holds them now
 	lamp off
+	echo pb4 > /etc/housing
 	;;
 ceiling)
 	ircut gpio_irled ""
@@ -60,6 +67,7 @@ ceiling)
 	ircut poll_interval_ms 250
 	conf wlight enabled false
 	rm -f /etc/lamp.conf /etc/wlight.conf
+	echo ceiling > /etc/housing
 	;;
 "")
 	echo "set for: $(current)"
@@ -70,5 +78,5 @@ ceiling)
 *) echo "usage: housing [pb4|ceiling]"; exit 1 ;;
 esac
 
-/etc/init.d/S96raptor restart
+[ $restart = 1 ] && /etc/init.d/S96raptor restart
 echo "set for: $(current)"

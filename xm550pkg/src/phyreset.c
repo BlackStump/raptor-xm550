@@ -1,4 +1,9 @@
-/* phyreset [ifname] -- reset an Ethernet PHY over MII and restart autonegotiation.
+/* phyreset [ifname [dump|powerdown]] -- reset an Ethernet PHY over MII and
+ * restart autonegotiation.
+ *
+ *   dump       print PHY registers 0-31, change nothing
+ *   powerdown  power the PHY down (BMCR bit 11) for 3 s, then reset it as
+ *              usual -- closer to cutting its power than a reset alone
  *
  * For a PHY that does not recover from a warm reboot (XM550 M5: after
  * `reboot` the link goes up and down every couple of seconds until the
@@ -47,6 +52,17 @@ int main(int argc, char **argv)
 	}
 	printf("%s: PHY at %d, BMCR 0x%04x BMSR 0x%04x\n", ifn, mii()->phy_id, rd(MII_BMCR),
 	       rd(MII_BMSR));
+	const char *mode = argc > 2 ? argv[2] : "";
+	if (!strcmp(mode, "dump")) {
+		for (int r = 0; r < 32; r++)
+			printf("%2d: 0x%04x%s", r, rd(r), r % 4 == 3 ? "\n" : "   ");
+		return 0;
+	}
+	if (!strcmp(mode, "powerdown")) {
+		wr(MII_BMCR, BMCR_PDOWN);
+		printf("%s: PHY powered down (BMCR 0x%04x)\n", ifn, rd(MII_BMCR));
+		sleep(3);
+	}
 	if (wr(MII_BMCR, BMCR_RESET) < 0) {
 		perror("write BMCR reset");
 		return 1;

@@ -208,6 +208,14 @@ writes `/etc/lamp.conf` (so S95xm550 switches both lamps off at boot) and
 turns the motion white light on (`[wlight] enabled`, the web console's
 Recording -> White light), then restarts Raptor.
 
+A freshly flashed module is set for neither housing (`housing` says
+"none"): ric switches the IR-cut by gain with no lamps, and the white
+light is off. Run `housing pb4` or `housing ceiling` once; a sysupgrade
+keeps the choice, a full flash starts over. A full image can carry it:
+`tools/mkxm550full.sh NAME ENV.txt pb4` puts `housing=pb4` in the U-Boot
+env, and the first boot applies it (and a camera with `fw_setenv housing
+pb4` set before a reflash gets the same).
+
 The white light comes on for people only (`[wlight] person = true`): rvd
 runs OpenIPC's CPU person detector (cpu-models' qnet engine and person
 model, `/usr/share/raptor/person.qnet`) on the sub-stream while there is

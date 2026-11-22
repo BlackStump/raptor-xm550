@@ -1,13 +1,17 @@
 #!/bin/sh
 # mkxm550full.sh -- one XM550 module's complete 8 MB flash image, for the CH347.
 #
-#   sh tools/mkxm550full.sh NAME ENV.txt
-#   sh tools/mkxm550full.sh m5 m5-env.txt
+#   sh tools/mkxm550full.sh NAME ENV.txt [pb4|ceiling]
+#   sh tools/mkxm550full.sh m5 m5-env.txt pb4
 #
 # ENV.txt is the module's own U-Boot environment as text, taken on the
 # running module with `fw_printenv > /tmp/NAME-env.txt` and copied off: it
 # carries the module's MAC (ethaddr) and the boot settings that work on
-# it. Writes xm550-NAME-full.bin (and its md5) in the current directory:
+# it. The housing (pb4 or ceiling) goes into the env as housing=, and the
+# first boot sets the camera up for it (S95xm550; `housing` on the camera
+# changes it later); without one the camera boots as a bare module.
+# Writes xm550-NAME[-HOUSING]-full.bin (and its md5) in the current
+# directory:
 #
 #   0x000000  256K  OpenIPC U-Boot (u-boot-xm550-nor.bin)
 #   0x040000   64K  U-Boot env: ENV.txt, rebuilt with mkenvimage
@@ -30,6 +34,11 @@ MKENV=${MKENV:-$(command -v mkenvimage || echo "$C/openipc-firmware/firmware-xm5
 
 NAME=$1
 ENV=$2
+HOUSING=$3
+case "$HOUSING" in
+"" | pb4 | ceiling) ;;
+*) echo "housing is pb4 or ceiling, not '$HOUSING'"; exit 1 ;;
+esac
 [ -n "$NAME" ] && [ -f "$ENV" ] || { echo "usage: $0 NAME ENV.txt (fw_printenv output from the module)"; exit 1; }
 [ -x "$MKENV" ] || { echo "no mkenvimage (u-boot-tools, or the firmware tree's output/host/bin)"; exit 1; }
 for f in "$UBOOT" "$KERNEL" "$ROOTFS"; do
@@ -57,12 +66,15 @@ tr -d '\r' < "$ENV" | grep -E '^[A-Za-z_][A-Za-z0-9_.]*=' > "$T/env.txt"
 for k in ethaddr bootcmd; do
     grep -q "^$k=" "$T/env.txt" || { echo "  $ENV has no $k= line -- is it fw_printenv output from a booting module?"; exit 1; }
 done
+# the housing this image is for, replacing any the module had
+sed -i '/^housing=/d' "$T/env.txt"
+[ -n "$HOUSING" ] && echo "housing=$HOUSING" >> "$T/env.txt"
 MAC=$(sed -n 's/^ethaddr=//p' "$T/env.txt")
 echo "$MAC" | grep -Eqi '^([0-9a-f]{2}:){5}[0-9a-f]{2}$' || { echo "  ethaddr '$MAC' is not a MAC"; exit 1; }
-sed 's/^/  /' "$T/env.txt" | grep -E '^  (ethaddr|bootcmd|bootargs|mtdparts|osmem)='
+sed 's/^/  /' "$T/env.txt" | grep -E '^  (ethaddr|bootcmd|bootargs|mtdparts|osmem|housing)='
 "$MKENV" -s 0x10000 -o "$T/env.bin" "$T/env.txt"
 
-IMG=xm550-$NAME-full.bin
+IMG=xm550-$NAME${HOUSING:+-$HOUSING}-full.bin
 echo ">>> $IMG"
 head -c $((0x800000)) /dev/zero | tr '\000' '\377' > "$IMG"
 put() { dd if="$1" of="$IMG" bs=1 seek=$(($2)) conv=notrunc status=none; }
