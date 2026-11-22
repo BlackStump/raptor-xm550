@@ -131,11 +131,15 @@ overlay() {
     # on a subnet nobody uses (and the first one anyone probes). Without
     # an address S41linkfix sees the failure and retries; a fixed fallback
     # still works by setting fallback_ip in the U-Boot env.
+    # A failed udhcpc leaves eth0 alone: S41linkfix's ifup can start a
+    # second udhcpc beside the boot one, and the one that fails must not
+    # clear the address the other just got (M5, 2026-11-22: address gone
+    # 30 s after DHCP gave it).
     DS=$FW/general/overlay/usr/share/udhcpc/default.script
     mkdir -p "$OVL/usr/share/udhcpc"
     grep -q 'addr=$(fw_printenv -n ipaddr || echo -n 192.168.1.10)' "$DS" ||
         { echo "!! $DS: its fallback line changed, check the edit"; exit 1; }
-    sed 's|addr=$(fw_printenv -n ipaddr \|\| echo -n 192.168.1.10)|addr=$(fw_printenv -n fallback_ip 2>/dev/null) \|\| { /sbin/ifconfig $interface 0.0.0.0; exit 0; }|' \
+    sed 's|addr=$(fw_printenv -n ipaddr \|\| echo -n 192.168.1.10)|addr=$(fw_printenv -n fallback_ip 2>/dev/null) \|\| exit 0|' \
         "$DS" > "$OVL/usr/share/udhcpc/default.script"
     grep -q 'fallback_ip' "$OVL/usr/share/udhcpc/default.script" ||
         { echo "!! the udhcpc fallback edit did not apply"; exit 1; }
