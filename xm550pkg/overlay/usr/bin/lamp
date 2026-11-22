@@ -36,16 +36,15 @@ pin() { # gpio 0|1 (1 = lamp on)
 	devmem "$(reg "$1")" 32 "$([ "$v" = 1 ] && echo 0xC00 || echo 0x400)"
 }
 
+# The pad register, not sysfs: on the XM530 a sysfs output pin's value
+# reads 0 while it drives high (M5, 2026-11-22: IR lit, value 0, pad
+# register 0xC00). sysfs only when the register says neither.
 get() { # gpio -> 0|1|? (the pin's level, not the lamp's)
-	if [ -f "$G/gpio$1/value" ]; then
-		cat "$G/gpio$1/value"
-	else
-		case $(($(devmem "$(reg "$1")" 32) & 0xC00)) in
-		$((0xC00))) echo 1 ;;
-		$((0x400))) echo 0 ;;
-		*) echo "?" ;;
-		esac
-	fi
+	case $(($(devmem "$(reg "$1")" 32) & 0xC00)) in
+	$((0xC00))) echo 1 ;;
+	$((0x400))) echo 0 ;;
+	*) if [ -f "$G/gpio$1/value" ]; then cat "$G/gpio$1/value"; else echo "?"; fi ;;
+	esac
 }
 
 level() { # percent -> 0|1
