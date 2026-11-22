@@ -33,7 +33,7 @@ link_holds() {
 (
 	sleep 20
 	tries=0
-	last_reset=0
+	last_reset=-60 # the first reset may come at once
 	while :; do
 		if has_ip; then
 			[ $tries -gt 0 ] && logger -t linkfix "eth0 has an address again after $tries tries"
