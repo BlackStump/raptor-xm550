@@ -119,6 +119,24 @@ overlay() {
     [ -n "$a" ] && cp -L "$a" "$OVL/usr/lib/"
     # ydiff: wlight's frame comparison, when rvd's motion detection is off
     $B-gcc -O2 -Wall -o "$OVL/usr/bin/ydiff" "$PKG/src/ydiff.c"
+    # phyreset: S41linkfix's PHY reset, for a link that will not settle
+    # after a warm reboot
+    $B-gcc -O2 -Wall -o "$OVL/usr/bin/phyreset" "$PKG/src/phyreset.c"
+
+    # No made-up address when DHCP fails: OpenIPC's udhcpc script then
+    # puts eth0 on the env's ipaddr or 192.168.1.10, which hides a camera
+    # on a subnet nobody uses (and the first one anyone probes). Without
+    # an address S41linkfix sees the failure and retries; a fixed fallback
+    # still works by setting fallback_ip in the U-Boot env.
+    DS=$FW/general/overlay/usr/share/udhcpc/default.script
+    mkdir -p "$OVL/usr/share/udhcpc"
+    grep -q 'addr=$(fw_printenv -n ipaddr || echo -n 192.168.1.10)' "$DS" ||
+        { echo "!! $DS: its fallback line changed, check the edit"; exit 1; }
+    sed 's|addr=$(fw_printenv -n ipaddr \|\| echo -n 192.168.1.10)|addr=$(fw_printenv -n fallback_ip 2>/dev/null) \|\| { /sbin/ifconfig $interface 0.0.0.0; exit 0; }|' \
+        "$DS" > "$OVL/usr/share/udhcpc/default.script"
+    grep -q 'fallback_ip' "$OVL/usr/share/udhcpc/default.script" ||
+        { echo "!! the udhcpc fallback edit did not apply"; exit 1; }
+    chmod 755 "$OVL/usr/share/udhcpc/default.script"
     $B-strip "$OVL"/usr/bin/* "$OVL"/usr/lib/*.so* "$OVL"/usr/lib/sensors/*
     # after the strip, which would follow it to the build machine's /usr/lib
     ln -sf /usr/lib/sensors/libsns_X50_XM530.so "$OVL/usr/lib/libsns.so"

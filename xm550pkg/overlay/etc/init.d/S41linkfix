@@ -1,0 +1,57 @@
+#!/bin/sh
+# S41linkfix -- keep eth0 trying until it has an address.
+#
+# The image gives eth0 no made-up fallback address, so a module that fails
+# DHCP has none, and this brings it back:
+#   - after a power cut the cameras boot well before the router; udhcpc gives
+#     up and nothing asks again. Every 30 s without an address, DHCP is run
+#     again, for as long as it takes.
+#   - XM550 M5 does not recover its Ethernet link from a warm reboot: it goes
+#     up and down every couple of seconds until the power is cut. When the
+#     link will not hold, the PHY is reset over MII (phyreset) first, at most
+#     once a minute (M5, 2026-11-22: back on the second reset).
+# A module whose network comes up normally never gets past the first check.
+# Each step is logged as `linkfix`.
+
+[ "$1" = start ] || exit 0
+
+has_ip() { ip -4 addr show eth0 | grep -q 'inet '; }
+carrier() { [ "$(cat /sys/class/net/eth0/carrier 2>/dev/null)" = 1 ]; }
+
+# the link stays up 5 s in a row within 15 s
+link_holds() {
+	up=0
+	for s in $(seq 15); do
+		if carrier; then up=$((up + 1)); else up=0; fi
+		[ $up -ge 5 ] && return 0
+		sleep 1
+	done
+	return 1
+}
+
+(
+	sleep 20
+	tries=0
+	last_reset=0
+	while :; do
+		if has_ip; then
+			[ $tries -gt 0 ] && logger -t linkfix "eth0 has an address again after $tries tries"
+			tries=0
+			sleep 30
+			continue
+		fi
+		tries=$((tries + 1))
+		now=$(cut -d. -f1 /proc/uptime)
+		if ! link_holds && [ $((now - last_reset)) -ge 60 ]; then
+			logger -t linkfix "eth0: no address and the link will not hold; PHY reset (try $tries)"
+			phyreset eth0 2>&1 | logger -t linkfix
+			last_reset=$now
+			link_holds || { sleep 30; continue; }
+		fi
+		[ $tries = 1 ] || [ $((tries % 20)) = 0 ] &&
+			logger -t linkfix "eth0: no address; asking DHCP again (try $tries)"
+		ifdown eth0 >/dev/null 2>&1
+		ifup eth0 >/dev/null 2>&1
+		has_ip || sleep 30
+	done
+) &

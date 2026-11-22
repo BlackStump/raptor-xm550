@@ -230,6 +230,20 @@ at load. raptor-hal's `xm_audio.c` reads it for rad, filters out the mains
 hum (50 and 150 Hz) and the DC offset with a 250 Hz high-pass, and applies
 the volume in software. 8000 Hz is the only rate.
 
+## Network
+
+- **No 192.168.1.10.** When DHCP fails, OpenIPC's udhcpc script puts eth0
+  on the env's `ipaddr` or 192.168.1.10: the camera then looks "up" on a
+  subnet nobody uses. This image leaves eth0 without an address instead
+  (set `fallback_ip` in the U-Boot env for a fixed fallback).
+- **S41linkfix + phyreset.** A module without an address asks DHCP again
+  every 30 s for as long as it takes: after a power cut the cameras boot
+  well before the router. One module (M5) also does not recover its
+  Ethernet link from a warm reboot (up and down every couple of seconds
+  until the power is cut); when the link will not hold, its PHY is reset
+  over MII first, at most once a minute. Logged as `linkfix`; a module
+  that comes up normally never gets past the first check.
+
 ## Files
 
 - `xm550pkg/overlay/etc/raptor.conf` - XM550 config: streams, OSD, IR-cut
