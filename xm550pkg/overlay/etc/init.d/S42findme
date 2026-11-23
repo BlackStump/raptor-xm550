@@ -8,8 +8,9 @@
 #     DHCP keeps trying meanwhile (S41linkfix).
 #   - answers mDNS: <hostname>.local, and lists the web console and RTSP
 #     so the camera shows up in a Bonjour/Avahi service browser.
-#   - restarts ONVIF (S96onvifserver) when the address changes, so NVR
-#     discovery answers on the new one.
+#   - runs netup when the address changes after boot: the clock is
+#     synced again and ONVIF restarted, so NVR discovery answers on the
+#     new address.
 # Logged as `findme`.
 
 RC=/etc/raptor.conf
@@ -34,7 +35,7 @@ start() {
 	rtsp=$(cfg rtsp port); rtsp=${rtsp:-554}
 	web=$(cfg http port); web=${web:-8080}
 	findme -i eth0 -s _http._tcp:$web -s _rtsp._tcp:$rtsp \
-		-x "/etc/init.d/S96onvifserver restart" &&
+		-x /usr/sbin/netup &&
 		sleep 1 && pidof findme > "$PID" && echo OK || echo FAIL
 }
 

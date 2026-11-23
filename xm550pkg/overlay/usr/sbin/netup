@@ -1,0 +1,16 @@
+#!/bin/sh
+# netup -- run by findme (S42findme) when eth0's address changes after
+# boot: DHCP answered late (a power cut, the router booting after the
+# camera, M5's slow link) or the camera moved network.
+#
+#  - ONVIF: WS-Discovery binds the address it had at start, so the NVR's
+#    search would not find the camera on the new one.
+#  - Clock: the boot's time sync ran with no network, so the camera keeps
+#    the wrong time (M5, 2026-11-22: 1 h 42 min behind) until ntpd's
+#    daemon catches up, if it does.
+
+logger -t netup "address changed: re-syncing the clock, restarting ONVIF"
+timeout -k 2 10 ntpd -q -N -n >/dev/null 2>&1 &&
+	logger -t netup "clock set: $(date)"
+[ -x /etc/init.d/S96onvifserver ] && /etc/init.d/S96onvifserver restart >/dev/null 2>&1
+exit 0

@@ -43,7 +43,7 @@ link_holds() {
 		fi
 		tries=$((tries + 1))
 		now=$(cut -d. -f1 /proc/uptime)
-		if ! link_holds && [ $((now - last_reset)) -ge 60 ]; then
+		if command -v phyreset >/dev/null && ! link_holds && [ $((now - last_reset)) -ge 60 ]; then
 			logger -t linkfix "eth0: no address and the link will not hold; PHY reset (try $tries)"
 			phyreset eth0 2>&1 | logger -t linkfix
 			last_reset=$now

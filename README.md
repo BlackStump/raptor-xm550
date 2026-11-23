@@ -258,8 +258,9 @@ the volume in software. 8000 Hz is the only rate.
   set by hand. It also answers mDNS: the camera is `<hostname>.local`
   (e.g. `http://xm550m5.local:8080`) on whatever address it has, and the
   web console and RTSP show up in a Bonjour/Avahi browser
-  (`avahi-browse -art`). When the address changes it restarts ONVIF so
-  NVR discovery answers on the new one. Logged as `findme`.
+  (`avahi-browse -art`). When the address changes after boot it runs
+  `netup`: the clock is synced again (the boot's sync had no network) and
+  ONVIF restarted, so NVR discovery answers on the new address. Logged as `findme`.
   On Linux, `.local` names need nss-mdns (Arch: `nss-mdns`, `mdns_minimal`
   in /etc/nsswitch.conf); Windows 10+, macOS, iOS and Android resolve them
   as they are.
