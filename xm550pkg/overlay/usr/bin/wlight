@@ -1,5 +1,6 @@
 #!/bin/sh
-# wlight -- white light on motion at night, for Raptor on HiSilicon and Fullhan (no IVS there).
+# wlight -- white light on motion at night, for Raptor on HiSilicon, Fullhan and
+# Xiongmai (no IVS there).
 #
 # Asks for motion about once a second and at night switches the white LEDs on while
 # there is motion: IR-cut filter in, ISP in colour, day/night switching frozen. Back to
@@ -51,7 +52,7 @@ SOURCE=auto     # rvd, ydiff or auto (see above)
 RELOAD=10       # seconds between re-reads of the settings
 ENABLED=true
 PERSON=false    # true = only a person counts, from rvd's person check ([motion] person = true);
-                # with motion from ydiff, or rvd not checking for people, any motion counts
+                # while rvd is not checking for people nothing lights (said once in the log)
 
 [ -f /etc/wlight.conf ] && . /etc/wlight.conf
 
@@ -119,6 +120,7 @@ light_off() {
 }
 
 state=idle      # idle | on | lockout
+noperson_said=0
 on_since=0; last_motion=0; settle_until=0; quiet_since=0; streak=0
 
 cleanup() {
@@ -137,10 +139,17 @@ quiet_rvd; last_quiet=$(date +%s)
 rvd_active() {
 	raptorctl rvd ivs-status 2>/dev/null | grep -Eq '"active"[[:space:]]*:[[:space:]]*true'
 }
-case "$SOURCE" in
-rvd | ydiff) ;;
-*) if rvd_active; then SOURCE=rvd; else SOURCE=ydiff; fi ;;
-esac
+# auto is looked at again with the settings: rvd can still be starting
+# when wlight does (S95raptor, S97wlight), and taking ydiff for good then
+# would leave people-only with no person check
+SOURCE_SET=$SOURCE
+pick_source() {
+	case "$SOURCE_SET" in
+	rvd | ydiff) SOURCE=$SOURCE_SET ;;
+	*) if rvd_active; then SOURCE=rvd; else SOURCE=ydiff; fi ;;
+	esac
+}
+pick_source
 
 summary() {
 	if [ "$ENABLED" != true ]; then echo "off (raptor.conf [wlight] enabled = false)"
@@ -162,6 +171,8 @@ while :; do
 
 	if [ $((now - last_load)) -ge "$RELOAD" ]; then
 		load_settings; last_load=$now
+		was_source=$SOURCE; pick_source
+		[ "$SOURCE" != "$was_source" ] && { log "motion now from $SOURCE"; noperson_said=0; }
 		[ "$(summary)" != "$was" ] && { was="$(summary)"; log "settings: $was"; }
 		if [ "$ENABLED" != true ] && [ "$state" = on ]; then
 			light_off "turned off in the settings"
@@ -188,6 +199,12 @@ while :; do
 			persons=$(echo "$r" | sed -n 's/.*"persons"[[:space:]]*:[[:space:]]*\([0-9]*\).*/\1/p')
 			[ "${persons:-0}" -gt 0 ] && { [ "$state" = on ] || [ "$now" -ge "$settle_until" ]; } && motion=1
 			what=person
+		elif [ "$PERSON" = true ]; then
+			# people only, and rvd is not checking for people ([motion]
+			# person off, or its model did not load): light nothing rather
+			# than fall back to any motion (M5, 2026-11-22)
+			[ "$noperson_said" = 1 ] || { log "people only, but rvd's person check is off ([motion] person = true); nothing lights"; noperson_said=1; }
+			what=person
 		else
 			what=motion
 			[ "$now" -ge "$settle_until" ] &&
@@ -195,6 +212,10 @@ while :; do
 		fi
 		[ "$VERBOSE" = 1 ] && { [ "$state" != idle ] || [ "$motion" = 1 ]; } &&
 			echo "$(date +%T)   [$state] motion=$motion"
+	elif [ "$PERSON" = true ]; then
+		# people only needs rvd's person check; frame differences cannot tell
+		[ "$noperson_said" = 1 ] || { log "people only, but rvd's motion check is not running ([motion] enabled = true); nothing lights"; noperson_said=1; }
+		what=person
 	else
 		r=$(raptorctl rvd save raw "$CUR" "$CHN" 2>/dev/null) || continue
 		# the frame's size, from rvd's answer (640x360 on the PB4, 640x480 on

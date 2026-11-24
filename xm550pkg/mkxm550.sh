@@ -165,6 +165,10 @@ overlay() {
     sed 's/while \[ \$i -lt 50 \] \&\& \[ ! -e \${SHMDIR}\/rss_ring_main \]/while [ $i -lt 200 ] \&\& [ ! -e ${SHMDIR}\/rss_ring_main ]/; s/no ring after 5s/no ring after 20s/' \
         "$R/config/S31raptor" > "$OVL/etc/init.d/S96raptor"
     grep -q 'lt 200' "$OVL/etc/init.d/S96raptor" || { echo "S96raptor: could not lengthen the ring wait"; exit 1; }
+    # the time zone, also when Raptor is restarted from a plain ssh command
+    # (no login shell, no /etc/profile: it came back in UTC on the H8x)
+    sed -i '1a [ -z "$TZ" ] \&\& [ -r /etc/TZ ] \&\& export TZ=$(cat /etc/TZ)' "$OVL/etc/init.d/S96raptor"
+    grep -q 'export TZ' "$OVL/etc/init.d/S96raptor" || { echo "S96raptor: could not add TZ"; exit 1; }
     chmod +x "$OVL"/etc/init.d/* "$OVL"/usr/bin/* "$OVL"/usr/sbin/*
 
     # rcd writes the stream credentials here once they are set
