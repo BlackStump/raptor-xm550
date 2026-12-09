@@ -1,0 +1,3 @@
+# Built flash images and their checksums: kept on disk, never committed
+*.bin
+*.bin.md5
